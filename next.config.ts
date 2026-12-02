@@ -97,6 +97,9 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_BUILD_TIME: buildTime,
     NEXT_PUBLIC_LATEST_ISSUE_DATE: readLatestIssueDate(buildTime.slice(0, 10)),
+    // Mirrors rule 1 of `isAllowedHost` in app/api/runtime/generate/route.ts:
+    // on Vercel the runtime is always off, so the client skips the probe call.
+    NEXT_PUBLIC_RUNTIME_PROBE: process.env.VERCEL ? "off" : "on",
   },
   outputFileTracingExcludes: {
     "/": [NEWS_CORPUS_GLOB],

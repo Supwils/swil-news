@@ -18,6 +18,11 @@ export function RuntimeNavLink({ href = "/runtime", className, style, children }
   const [allowed, setAllowed] = useState<boolean | null>(null);
 
   useEffect(() => {
+    // Built on Vercel: the API always answers `allowed: false`, so skip the
+    // serverless call (and its billed invocation) entirely.
+    if (process.env.NEXT_PUBLIC_RUNTIME_PROBE === "off") {
+      return;
+    }
     fetch("/api/runtime/generate")
       .then((res) => res.json())
       .then((data) => setAllowed(data.allowed === true))
