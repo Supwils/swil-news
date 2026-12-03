@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/app-link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import {

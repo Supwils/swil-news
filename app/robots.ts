@@ -3,11 +3,11 @@ import type { MetadataRoute } from "next";
 import { absoluteUrl } from "@/lib/site";
 
 /**
- * Bulk AI crawlers. They walked the whole two-locale archive around the clock
- * and were the bulk of this project's Vercel bill (origin transfer + ISR reads).
- * The Vercel Firewall `ai_bots` managed rule denies them at the edge; this list
- * is the polite half for crawlers that read robots.txt first. Search engines
- * and RSS readers are not on it.
+ * Bulk AI crawlers, asked to stay out. The Vercel Firewall `ai_bots` managed
+ * rule denies them at the edge; this list is for crawlers that read robots.txt
+ * first. Search engines and RSS readers are not on it. Neither measure moved
+ * origin transfer or ISR reads much: the bulk of the traffic presents itself as
+ * desktop Chrome, and link prefetching multiplied it (see `components/app-link.tsx`).
  */
 const BLOCKED_AI_CRAWLERS = [
   "GPTBot",

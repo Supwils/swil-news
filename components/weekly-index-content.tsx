@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/app-link";
 
 import { useLocale } from "@/components/locale-context";
 import { NewspaperFooter } from "@/components/newspaper/footer";

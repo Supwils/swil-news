@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/app-link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Clock3, Command, FileText, Layers3 } from "lucide-react";
 import { useEffect, type ReactNode } from "react";

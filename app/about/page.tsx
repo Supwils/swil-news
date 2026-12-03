@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/app-link";
 import { BookOpenText, Command, Search, Sparkles } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -13,6 +13,9 @@ import { PipelineRecord } from "@/components/pipeline-record";
 import { getPipelineByTopic, getPipelineSummary, getRecentRuns } from "@/lib/pipeline-metrics";
 import { TOPICS, getTopicMeta } from "@/lib/news-meta";
 import { SITE_NAME } from "@/lib/site";
+
+// The root not-found reads a cookie, which makes any page without this dynamic.
+export const dynamic = "force-static";
 
 export const metadata: Metadata = {
   title: "About",

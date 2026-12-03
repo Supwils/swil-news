@@ -1,7 +1,9 @@
 "use client";
 
-import Link, { LinkProps } from "next/link";
+import type { LinkProps } from "next/link";
 import React from "react";
+
+import Link from "@/components/app-link";
 
 type Props = LinkProps & {
   className?: string;
