@@ -3,6 +3,7 @@ import path from "node:path";
 
 import type { NextConfig } from "next";
 
+import { LEGACY_HOST, PRODUCTION_ORIGIN } from "./lib/site-origin.mjs";
 import {
   findRoutesNeedingMarkdown,
   NEWS_CORPUS_GLOB,
@@ -93,6 +94,19 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
+  // The Vercel-assigned domain served a full second copy of the archive. Preview
+  // and per-deployment hosts do not match and keep serving themselves.
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        // `value` is an anchored regex, so the dots are escaped.
+        has: [{ type: "host", value: LEGACY_HOST.replaceAll(".", "\\.") }],
+        destination: `${PRODUCTION_ORIGIN}/:path*`,
+        permanent: true,
+      },
+    ];
   },
   env: {
     NEXT_PUBLIC_BUILD_TIME: buildTime,

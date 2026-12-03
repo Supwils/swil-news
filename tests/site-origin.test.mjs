@@ -4,8 +4,9 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { DEV_ORIGIN, PRODUCTION_ORIGIN } from "../lib/site-origin.mjs";
+import { DEV_ORIGIN, LEGACY_HOST, PRODUCTION_ORIGIN } from "../lib/site-origin.mjs";
 import { absoluteUrl, getSiteUrl } from "../lib/site.ts";
+import nextConfig from "../next.config.ts";
 
 /**
  * Every outbound URL this site emits — canonical, sitemap, robots, RSS, OG —
@@ -62,6 +63,18 @@ test("outside Vercel this is next dev", () => {
   withEnv({}, () => {
     assert.equal(getSiteUrl(), DEV_ORIGIN);
   });
+});
+
+test("only the legacy host redirects to production", async () => {
+  const [rule] = await nextConfig.redirects();
+  assert.equal(rule.destination, `${PRODUCTION_ORIGIN}/:path*`);
+  assert.equal(rule.permanent, true);
+
+  const host = new RegExp(`^${rule.has[0].value}$`);
+  assert.match(LEGACY_HOST, host);
+  // Matching the canonical host would be an infinite redirect loop.
+  assert.doesNotMatch(new URL(PRODUCTION_ORIGIN).host, host);
+  assert.doesNotMatch("s-daily-news-deck-abc123-x.vercel.app", host);
 });
 
 test("the daily job and the site agree on the production origin", () => {
