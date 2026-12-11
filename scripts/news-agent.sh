@@ -8,8 +8,11 @@
 #
 # Per-backend model overrides:
 #   cursor  NEWS_AGENT_MODEL  (default: auto, via NEWS_AGENT_MODEL_DEFAULT)
-#   claude  NEWS_CLAUDE_MODEL (default: claude-opus-4-7)
-#   codex   NEWS_CODEX_MODEL  (default: codex-mini-latest)
+#   claude  NEWS_CLAUDE_MODEL (default: claude-sonnet-5-5)
+#   codex   NEWS_CODEX_MODEL  (default: the model in ~/.codex/config.toml)
+#
+# Auth: claude reads CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`, billed
+# to the Claude subscription) or the local login; codex uses `codex login`.
 #
 # Timeout:
 #   NEWS_AGENT_TIMEOUT_SECONDS          hard upper bound for a single topic call
@@ -111,23 +114,40 @@ case "$BACKEND" in
     ;;
 
   claude)
-    MODEL="${NEWS_CLAUDE_MODEL:-claude-opus-4-7}"
+    MODEL="${NEWS_CLAUDE_MODEL:-claude-sonnet-5-5}"
     if ! command -v claude &>/dev/null; then
       echo "错误: 未找到 Claude Code CLI。请安装: npm install -g @anthropic-ai/claude-code" >&2
       exit 1
     fi
     PROMPT="$(cat "${COMMAND_FILE}")"$'\n\n'"${INSTRUCTION}"
-    _run_with_timeout claude --print --model "$MODEL" "$PROMPT"
+    # Headless `--print` auto-denies any tool that is not pre-approved, so
+    # without this list the agent can neither search nor write the digest and
+    # exits 0 having produced nothing. Writes are scoped to NEWS/ (Edit rules
+    # cover every file-writing tool); the only shell command is the validator.
+    # `env -u CLAUDECODE` lets this run from inside a Claude Code session too.
+    _run_with_timeout env -u CLAUDECODE claude --print --model "$MODEL" \
+      --allowedTools "WebSearch" "WebFetch" "Read" "Glob" "Grep" "Edit(NEWS/**)" \
+        "Bash(node scripts/validate-news-content.mjs)" \
+        "Bash(node scripts/validate-news-content.mjs *)" \
+        "Bash(node scripts/validate-news-layout.mjs)" \
+      -- "$PROMPT" </dev/null
     ;;
 
   codex)
-    MODEL="${NEWS_CODEX_MODEL:-codex-mini-latest}"
     if ! command -v codex &>/dev/null; then
       echo "错误: 未找到 Codex CLI。请安装: npm install -g @openai/codex" >&2
       exit 1
     fi
     PROMPT="$(cat "${COMMAND_FILE}")"$'\n\n'"${INSTRUCTION}"
-    _run_with_timeout codex --model "$MODEL" --approval-mode full-auto "$PROMPT"
+    # `codex exec` is the non-interactive entry point (the old `--approval-mode
+    # full-auto` flag no longer exists). Its default sandbox is read-only, so
+    # writes need workspace-write; web search defaults to cached results, and a
+    # daily digest needs live ones.
+    CODEX_ARGS=(exec --sandbox workspace-write --trust --ephemeral -c 'web_search="live"')
+    if [[ -n "${NEWS_CODEX_MODEL:-}" ]]; then
+      CODEX_ARGS+=(--model "$NEWS_CODEX_MODEL")
+    fi
+    _run_with_timeout codex "${CODEX_ARGS[@]}" "$PROMPT"
     ;;
 
   noop)

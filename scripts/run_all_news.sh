@@ -80,10 +80,11 @@ SCRIPTS=(
 # the HTTPS round trip rather than just name resolution, and `host`/`nslookup`
 # are absent from the GitHub Actions ubuntu image. There the DNS-only version
 # reported every topic as dns_unresolvable before it ever called the agent.
+AGENT_API_HOST="$(bash "$SCRIPT_DIR/agent-api-host.sh")"
 _net_ok() {
-  curl -sS --max-time 10 -o /dev/null "https://api2.cursor.sh" 2>/dev/null ||
-    host api2.cursor.sh >/dev/null 2>&1 ||
-    nslookup api2.cursor.sh >/dev/null 2>&1
+  curl -sS --max-time 10 -o /dev/null "https://${AGENT_API_HOST}" 2>/dev/null ||
+    host "$AGENT_API_HOST" >/dev/null 2>&1 ||
+    nslookup "$AGENT_API_HOST" >/dev/null 2>&1
 }
 
 run_topic() {

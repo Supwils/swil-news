@@ -67,9 +67,18 @@ Everything below is live and verified; pointers are the code entry points.
    - The scheduler fired **53 minutes late** even at a `:43` minute picked to
      dodge top-of-hour congestion (`created` == `started`, so the delay is
      GitHub's, not runner allocation).
-   **Residual gap:** a dropped scheduled run is silent — no failed job exists to
-   notify anyone. A deadman switch (separate workflow asserting that main has a
-   NEWS commit for today) is the remaining work.
+   - 2026-12-10: the backend is the `NEWS_AGENT_BACKEND` repo variable
+     (`cursor` | `claude`). `claude` authenticates with `CLAUDE_CODE_OAUTH_TOKEN`
+     from `claude setup-token`, so usage counts against the Claude subscription;
+     without that secret the run falls back to cursor. `codex` works locally
+     but not on CI: ChatGPT-plan auth needs the refreshed `auth.json` written
+     back after every run.
+   - 2026-12-11: missed days. From 11-26 to 12-10 GitHub created every
+     scheduled run 7-22 hours late, and 12-01 got no issue. The workflow now
+     has four cron slots and a `gate` job that skips once today's issue exists
+     and emails when yesterday's is missing. A separate deadman workflow was
+     rejected because GitHub would delay it by the same hours. Remaining gap: if
+     no slot fires for a whole day, the alert arrives with the next run.
 3. ~~**Cloud CI gate.**~~ DONE 2026-07-24: `.github/workflows/gate.yml` runs
    `pnpm prepush` on code pushes, PRs, and manual dispatch. Full `next build` is
    deliberately excluded — Vercel already builds every push and a broken build

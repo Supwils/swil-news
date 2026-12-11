@@ -21,14 +21,22 @@ on:
     #
     # No DST here, so this drifts an hour in winter. The digest is dated, not
     # timed, so that costs nothing.
+    #
+    # Four slots, not one. From 2026-11-26 to 2026-12-10 GitHub created every
+    # scheduled run 7-22 hours late, and the 12-01 run slipped past midnight in
+    # Los Angeles, so 12-01 never got an issue. The `gate` job makes the extra
+    # slots cheap: once today's issue exists, a run stops after the checkout.
     - cron: "43 14 * * *"
+    - cron: "43 18 * * *"
+    - cron: "43 22 * * *"
+    - cron: "43 2 * * *"
   workflow_dispatch:
     inputs:
       backend:
-        description: "Agent backend. 'noop' writes nothing and exercises the plumbing for free (it is EXPECTED to fail the >=7/10 threshold)."
+        description: "Agent backend. 'default' uses the NEWS_AGENT_BACKEND repo variable (cursor when unset). 'noop' writes nothing and exercises the plumbing for free (it is EXPECTED to fail the >=7/10 threshold)."
         type: choice
-        options: [cursor, noop]
-        default: cursor
+        options: [default, claude, cursor, noop]
+        default: default
       parallelism:
         description: "Concurrent topics (local default is 2)"
         default: "2"
@@ -43,7 +51,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Decides whether this run generates anything, and is the missed-day alarm.
+  # A separate scheduled "deadman" workflow would be delayed by the same hours
+  # as this one, so the check rides on whichever run fires first each day.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: America/Los_Angeles
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check today's and yesterday's issue
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          DAILY_NEWS_NOTIFY_TO: ${{ secrets.DAILY_NEWS_NOTIFY_TO }}
+        run: |
+          today="$(date +%F)"
+          yesterday="$(date -d yesterday +%F)"
+          has_issue() { compgen -G "NEWS/*/zh/${1}_*.md" >/dev/null; }
+
+          # Manual runs always proceed, so an issue can still be regenerated.
+          if [[ "$EVENT" == "schedule" ]] && has_issue "$today"; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Issue for $today already published; skipping." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+          if ! has_issue "$yesterday"; then
+            echo "::warning::No issue was published for $yesterday"
+            source scripts/notify.sh || true
+            notify_failure "missed_day" \
+              "No issue was published for ${yesterday}. GitHub fired the scheduled runs too late or not at all; this run publishes ${today}." "" || true
+          fi
+
   publish:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     # Worst case: 10 topics / 2 lanes = 5 waves x 20 min cap, plus install,
     # build and the deploy probe. Observed local runs finish in well under 45.
@@ -55,7 +104,11 @@ jobs:
       # rather than silently starting a UTC-dated series.
       TZ: America/Los_Angeles
       SITE_URL: https://news.supwil.com
-      NEWS_AGENT_BACKEND: ${{ inputs.backend || 'cursor' }}
+      # Scheduled runs follow the NEWS_AGENT_BACKEND repo variable, so switching
+      # platforms is a settings change, not a commit:
+      #   gh variable set NEWS_AGENT_BACKEND --body claude
+      # The "Resolve backend" step below may still fall back to cursor.
+      NEWS_AGENT_BACKEND_REQUESTED: ${{ (inputs.backend && inputs.backend != 'default') && inputs.backend || vars.NEWS_AGENT_BACKEND || 'cursor' }}
       NEWS_PARALLELISM: ${{ inputs.parallelism || '2' }}
       # Lower than the 1800s local default so the worst case still fits inside
       # timeout-minutes above. Observed topic durations are 154-467s.
@@ -87,7 +140,34 @@ jobs:
           # (empty) hooks dir. The local hook is untouched; this is CI-only.
           git config core.hooksPath .git/hooks
 
+      # A backend whose credential is missing falls back to cursor instead of
+      # publishing nothing. codex is local-only: ChatGPT-plan auth on an
+      # ephemeral runner needs the refreshed auth.json written back after every
+      # run, and OpenAI's action only takes a pay-per-token API key.
+      - name: Resolve backend
+        id: backend
+        env:
+          HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          backend="$NEWS_AGENT_BACKEND_REQUESTED"
+          case "$backend" in
+            claude)
+              if [[ "$HAS_CLAUDE_TOKEN" != "true" ]]; then
+                echo "::warning::CLAUDE_CODE_OAUTH_TOKEN secret is not set; falling back to cursor"
+                backend=cursor
+              fi
+              ;;
+            cursor|noop) ;;
+            *)
+              echo "::warning::backend '$backend' is not supported on CI; falling back to cursor"
+              backend=cursor
+              ;;
+          esac
+          echo "name=$backend" >> "$GITHUB_OUTPUT"
+          echo "Agent backend: $backend" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Install Cursor CLI
+        if: steps.backend.outputs.name == 'cursor'
         run: |
           curl https://cursor.com/install -fsS | bash
           # The docs say ~/.cursor/bin; this project's Mac has it in
@@ -95,14 +175,29 @@ jobs:
           echo "$HOME/.cursor/bin" >> "$GITHUB_PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      - name: Install Claude Code CLI
+        if: steps.backend.outputs.name == 'claude'
+        run: npm install -g @anthropic-ai/claude-code
+
       - name: Verify agent is on PATH
-        run: cursor-agent --version
+        env:
+          NEWS_AGENT_BACKEND: ${{ steps.backend.outputs.name }}
+        run: |
+          case "$NEWS_AGENT_BACKEND" in
+            cursor) cursor-agent --version ;;
+            claude) claude --version ;;
+          esac
 
       - name: Generate, build, commit, deploy, warm
         env:
+          NEWS_AGENT_BACKEND: ${{ steps.backend.outputs.name }}
           # Step-scoped on purpose: checkout and install have no business
-          # holding the key.
+          # holding the key. Only the selected backend reads its own.
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+          # From `claude setup-token`: usage counts against the Claude
+          # subscription (Pro/Max), not pay-per-token API billing.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          DISABLE_AUTOUPDATER: "1"
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           # A secret rather than a literal because this repository is public and
           # the value is a personal address. notify.sh has no default for it —

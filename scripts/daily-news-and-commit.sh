@@ -85,12 +85,13 @@ log_info "Daily job started project_root=${PROJECT_ROOT}"
 # and take the `exit 0` path — a green job that publishes nothing, every day.
 # The two DNS probes stay as fallbacks so local behaviour is unchanged.
 LAST_STEP="network_preflight"
-log_info "Step start: network_preflight host=api2.cursor.sh"
+AGENT_API_HOST="$(bash "$SCRIPT_DIR/agent-api-host.sh")"
 _net_ok() {
-  curl -sS --max-time 10 -o /dev/null "https://api2.cursor.sh" 2>/dev/null ||
-    host api2.cursor.sh >/dev/null 2>&1 ||
-    nslookup api2.cursor.sh >/dev/null 2>&1
+  curl -sS --max-time 10 -o /dev/null "https://${AGENT_API_HOST}" 2>/dev/null ||
+    host "$AGENT_API_HOST" >/dev/null 2>&1 ||
+    nslookup "$AGENT_API_HOST" >/dev/null 2>&1
 }
+log_info "Step start: network_preflight host=${AGENT_API_HOST}"
 NET_OK=0
 for attempt in 1 2 3 4 5 6; do
   if _net_ok; then
@@ -101,8 +102,8 @@ for attempt in 1 2 3 4 5 6; do
   sleep 20
 done
 if [[ "$NET_OK" != "1" ]]; then
-  log_error "Network preflight failed: api2.cursor.sh unreachable after 6 attempts (~2 min)"
-  notify_failure "network_preflight" "api2.cursor.sh unreachable after 6 attempts" "" || true
+  log_error "Network preflight failed: ${AGENT_API_HOST} unreachable after 6 attempts (~2 min)"
+  notify_failure "network_preflight" "${AGENT_API_HOST} unreachable after 6 attempts" "" || true
   # On this laptop an unreachable API at 09:00 is an environment skip, not a job
   # failure, so exit 0 and keep launchd's failure stats clean. On CI it is the
   # opposite: nothing else watches this job, so a silent exit 0 would render a
@@ -120,7 +121,7 @@ log_info "Step success: network_preflight"
 export NEWS_AGENT_MODEL_DEFAULT
 
 LAST_STEP="generate_news"
-log_info "Step start: generate_news model=${NEWS_AGENT_MODEL_DEFAULT}"
+log_info "Step start: generate_news backend=${NEWS_AGENT_BACKEND:-cursor} model=${NEWS_AGENT_MODEL_DEFAULT}"
 bash "$SCRIPT_DIR/run_all_news.sh" "$@"
 log_info "Step success: generate_news"
 
