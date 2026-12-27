@@ -25,7 +25,9 @@
 #   1  still not live when the wait window expired
 #
 # Environment:
-#   AWAIT_DEPLOY_TIMEOUT    total seconds to wait   (default 600)
+#   AWAIT_DEPLOY_TIMEOUT    total seconds to wait   (default 900)
+#                           600 raised a false alarm on 2026-12-23, 24 and 27:
+#                           each deploy went live within a minute of giving up.
 #   AWAIT_DEPLOY_INTERVAL   seconds between probes  (default 15)
 
 set -Eeo pipefail
@@ -42,7 +44,7 @@ if [[ -z "$BASE_URL" ]]; then
 fi
 
 INDEX_FILE=".generated/news-index.json"
-TIMEOUT_SECS="${AWAIT_DEPLOY_TIMEOUT:-600}"
+TIMEOUT_SECS="${AWAIT_DEPLOY_TIMEOUT:-900}"
 INTERVAL_SECS="${AWAIT_DEPLOY_INTERVAL:-15}"
 
 # Newest entry in the freshly rebuilt index, as a path. Empty if the index is

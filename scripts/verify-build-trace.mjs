@@ -8,13 +8,17 @@ import { findRoutesNeedingMarkdown, findUnexpectedReaderImporters } from "./news
 
 /**
  * Asserts that the built serverless functions carry the digest corpus if and
- * only if they render an article body.
+ * only if they render an article body, and that none carries public/.
  *
- * Two failure modes this catches, both of which are invisible in `pnpm dev`:
+ * Two corpus failure modes this catches, both of which are invisible in `pnpm dev`:
  *
  *   too few — an on-demand page (e.g. /en/news/<zh-only article>) 500s in
  *             production because its markdown was never bundled;
  *   too many — every function drags 31 MB of markdown, inflating cold starts.
+ *
+ * public/ is checked because Vercel re-reads a function's file list once per
+ * prerendered page: on 2026-12-23 the traced Pagefind index turned a 1 s
+ * packaging step into 7 minutes.
  *
  * Runs as `postbuild`. NEWS/ lives on the filesystem, so this invariant is the
  * thing standing between a green build and a broken deployment.
@@ -59,6 +63,15 @@ function tracesMarkdown(file) {
   return (trace.files ?? []).some((entry) => entry.includes("NEWS/") && entry.endsWith(".md"));
 }
 
+/** Trace entries are relative to the trace file, so resolve before comparing. */
+function tracesPublicAssets(file) {
+  const publicDir = path.join(PROJECT_ROOT, "public") + path.sep;
+  const trace = JSON.parse(readFileSync(file, "utf8"));
+  return (trace.files ?? []).some((entry) =>
+    path.resolve(path.dirname(file), entry).startsWith(publicDir),
+  );
+}
+
 function fail(lines) {
   console.error("Build trace verification FAILED.\n");
   for (const line of lines) console.error(`  ${line}`);
@@ -83,6 +96,19 @@ if (offenders.length > 0) {
     "Anything importing the markdown reader drags all 1770 digests into every",
     "route that transitively imports it. Read from lib/news.ts (the generated",
     "index) instead, or move the caller into an app/ route.",
+  ]);
+}
+
+const publicCarriers = traceFiles
+  .filter(tracesPublicAssets)
+  .map(traceFileToRoute)
+  .filter((route) => !STATIC_ROUTES_WITHOUT_FUNCTIONS.has(route));
+if (publicCarriers.length > 0) {
+  fail([
+    "These functions bundle files from public/, which only the CDN serves:",
+    ...publicCarriers.map((route) => `- ${route}`),
+    "",
+    "Check PUBLIC_ASSETS_GLOB under outputFileTracingExcludes in next.config.ts.",
   ]);
 }
 

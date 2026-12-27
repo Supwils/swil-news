@@ -7,6 +7,7 @@ import { LEGACY_HOST, PRODUCTION_ORIGIN } from "./lib/site-origin.mjs";
 import {
   findRoutesNeedingMarkdown,
   NEWS_CORPUS_GLOB,
+  PUBLIC_ASSETS_GLOB,
   toTracingKey,
 } from "./scripts/news-runtime-routes.mjs";
 
@@ -116,7 +117,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_RUNTIME_PROBE: process.env.VERCEL ? "off" : "on",
   },
   outputFileTracingExcludes: {
-    "/": [NEWS_CORPUS_GLOB],
+    "/": [NEWS_CORPUS_GLOB, PUBLIC_ASSETS_GLOB],
   },
   outputFileTracingIncludes: Object.fromEntries(
     findRoutesNeedingMarkdown().map((route) => [toTracingKey(route), [NEWS_CORPUS_GLOB]]),

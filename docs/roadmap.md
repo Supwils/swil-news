@@ -100,6 +100,17 @@ Everything below is live and verified; pointers are the code entry points.
 
 ## Decision log
 
+- **2026-12-27 — keep `public/` out of the functions.** Deploys jumped from
+  ~205 s to 570-650 s on 2026-12-23 with no code change here, and the daily job
+  reported failure on 12-23, 12-24 and 12-27 although every issue went live. The
+  time sits between postbuild and "Build Completed": 0.5 s on Vercel CLI 69.4.0,
+  365-444 s on 69.7.0 and 69.8.0. Since 69.5.0 the CLI re-parses a function's
+  `.vc-config.json` for every prerendered page that points at it
+  (vercel/vercel#17933, still open), and ours listed ~10,000 files per article
+  function, half of them the Pagefind index. Excluding `public/` should cut that
+  cost by roughly half; the rest needs the upstream fix. Pinning the CLI was
+  rejected because nobody would remember to unpin it. The deploy wait is now
+  900 s.
 - **2026-07-10 — render mode stays 100% SSG.** ISR cannot deliver its promise
   while content lives in the repo (immutable function bundles); build is ~30 s
   so there is nothing to save. Revisit past ~10k routes or a 5-min build.

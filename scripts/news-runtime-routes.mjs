@@ -23,6 +23,14 @@ export const MARKDOWN_READER = "@/lib/news-content";
 
 export const NEWS_CORPUS_GLOB = "NEWS/**/*.md";
 
+/**
+ * Static assets are served by the CDN and no function reads them, but Turbopack
+ * traces them anyway: the locale-keyed index lookups in lib/news.ts, events.ts
+ * and rollups.ts look dynamic to it, so it falls back to the whole project. The
+ * Pagefind index alone put ~5,000 files into some 25 functions.
+ */
+export const PUBLIC_ASSETS_GLOB = "public/**/*";
+
 /** Route entry points in the App Router. */
 const ROUTE_FILES = new Set(["page.tsx", "page.ts", "route.ts", "route.tsx"]);
 
