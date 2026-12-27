@@ -10,7 +10,7 @@ import { SourceHealthStrip } from "@/components/source-health-strip";
 import { outlineOf } from "@/lib/digest-outline";
 import { StructuredData } from "@/components/structured-data";
 import { localizePath } from "@/lib/locale-routing";
-import { getAllNewsParams, getEntryPreviewsByTopic, getTopicsWithNewsForDate } from "@/lib/news";
+import { getEntryPreviewsByTopic, getPrerenderNewsParams, getTopicsWithNewsForDate } from "@/lib/news";
 import { getNewsEntry } from "@/lib/news-content";
 import { getTopicMeta, isTopicKey } from "@/lib/news-meta";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
@@ -77,7 +77,7 @@ export async function generateMetadata({ params }: NewsDetailPageProps): Promise
 }
 
 /**
- * Prerender only the entries that have an English digest.
+ * Prerender only recent entries that have an English digest.
  *
  * A Chinese-only entry still resolves under `/en` — the page falls back to the
  * Chinese body below — but it is not in the English sitemap, so nothing links
@@ -86,7 +86,7 @@ export async function generateMetadata({ params }: NewsDetailPageProps): Promise
  * the first (rare) hit instead. `dynamicParams` stays at its default of true.
  */
 export async function generateStaticParams() {
-  return getAllNewsParams("en");
+  return getPrerenderNewsParams("en");
 }
 
 export default async function EnglishNewsDetailPage({ params }: NewsDetailPageProps) {

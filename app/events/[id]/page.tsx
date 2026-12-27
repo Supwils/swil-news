@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { EventPageContent } from "@/components/event-page-content";
 import { StructuredData } from "@/components/structured-data";
-import { getAllEventIds, getEvent } from "@/lib/events";
+import { getEvent, getPrerenderEventIds } from "@/lib/events";
 import { localizePath } from "@/lib/locale-routing";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
 
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: EventPageProps): Promise<Meta
 }
 
 export async function generateStaticParams() {
-  const ids = await getAllEventIds("zh");
+  const ids = await getPrerenderEventIds("zh");
   return ids.map((id) => ({ id }));
 }
 

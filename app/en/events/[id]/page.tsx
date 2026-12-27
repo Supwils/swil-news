@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { EventPageContent } from "@/components/event-page-content";
 import { StructuredData } from "@/components/structured-data";
-import { getAllEventIds, getEvent } from "@/lib/events";
+import { getEvent, getPrerenderEventIds } from "@/lib/events";
 import { localizePath } from "@/lib/locale-routing";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
 
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: EventPageProps): Promise<Meta
 export async function generateStaticParams() {
   // English ids come from the English index — the clusters differ per locale,
   // so a zh event id may simply not exist here (and 404s), like archive months.
-  const ids = await getAllEventIds("en");
+  const ids = await getPrerenderEventIds("en");
   return ids.map((id) => ({ id }));
 }
 

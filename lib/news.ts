@@ -4,6 +4,7 @@ import { cache } from "react";
 
 import { type Locale } from "@/data/copy";
 import { getTopicMeta, TOPICS, type TopicKey } from "@/lib/news-meta";
+import { withinPrerenderWindow } from "@/lib/prerender-window";
 
 /**
  * Everything here answers from `.generated/news-index*.json` and never opens a
@@ -184,9 +185,10 @@ export async function getArchiveMonths(locale: Locale = "zh") {
   );
 }
 
-export async function getAllNewsParams(locale: Locale = "zh") {
+/** Digest pages to prerender; older ones render on first visit. */
+export async function getPrerenderNewsParams(locale: Locale = "zh") {
   const previews = await getAllNewsPreviews(locale);
-  return previews.map((entry) => ({
+  return withinPrerenderWindow(previews, (entry) => entry.date).map((entry) => ({
     topic: entry.topic,
     date: entry.date,
   }));

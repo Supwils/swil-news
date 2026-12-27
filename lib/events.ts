@@ -4,6 +4,7 @@ import { cache } from "react";
 
 import { type Locale } from "@/data/copy";
 import type { TopicKey } from "@/lib/news-meta";
+import { withinPrerenderWindow } from "@/lib/prerender-window";
 
 /**
  * Reads the cross-topic events index and nothing else — no markdown is opened
@@ -67,6 +68,12 @@ const loadEventsIndex = cache(async (locale: Locale = "zh"): Promise<EventsIndex
 export async function getAllEventIds(locale: Locale = "zh") {
   const index = await loadEventsIndex(locale);
   return index.events.map((event) => event.id);
+}
+
+/** Event pages to prerender; older ones render on first visit. */
+export async function getPrerenderEventIds(locale: Locale = "zh") {
+  const index = await loadEventsIndex(locale);
+  return withinPrerenderWindow(index.events, (event) => event.lastDate).map((event) => event.id);
 }
 
 /** Slim summaries for the /events list — no members. */

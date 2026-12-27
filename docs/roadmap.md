@@ -22,7 +22,7 @@ Everything below is live and verified; pointers are the code entry points.
 | Repair triage before quarantine: Tier 0 deterministic label rewrites → guarded agent format-repair → quarantine | `scripts/repair-digest.mjs`, `scripts/repair-digest-lib.mjs` |
 | Content contract: layout + content validators, 103 grandfathered legacy issues, strict mode for fresh files, prompts tested against the validator | `scripts/validate-news-*.mjs`, `scripts/news-content-baseline.json`, `tests/news-commands.test.mjs` |
 | Local push gate (validate + lint + test) via versioned hooks; node-version-proof test runner (`--experimental-strip-types`) | `.githooks/pre-push`, `package.json` `prepush`/`prepare` |
-| Rendering: ~2700 routes SSG from `.generated/news-index*.json`; only 3 routes carry the 31 MB corpus (traced + verified postbuild) | `next.config.ts`, `scripts/verify-build-trace.mjs` |
+| Rendering: pages from the last 30 days are prerendered from `.generated/news-index*.json`, older ones render on first visit; only 3 routes carry the 31 MB corpus (traced + verified postbuild) | `lib/prerender-window.ts`, `next.config.ts`, `scripts/verify-build-trace.mjs` |
 | Weekly rollups `/weekly` — synthesized mechanically from the daily index, zero token cost | `scripts/build-rollups.mjs`, `lib/rollups.ts` |
 | Cross-topic events `/events`, `/events/[id]` — IDF-weighted same-day clustering + shared-URL chaining (≤7-day gap, evergreen "hub" URLs filtered out) | `scripts/build-events.mjs`, `scripts/events-lib.mjs`, `lib/events.ts` |
 | Link health: weekly ~17.5k-URL check, conservative dead classification, Wayback fallback in the reader | `scripts/check-links.mjs`, `link-health.json` |
@@ -100,6 +100,14 @@ Everything below is live and verified; pointers are the code entry points.
 
 ## Decision log
 
+- **2026-12-27 — prerender the last 30 days only (owner's call).** Supersedes
+  the 100% SSG decision of 2026-07-10. Articles go from 4,988 prerendered pages
+  to 580, and events are cut the same way by their last date. Older pages render
+  on first visit and stay cached until the next deploy; `/en` already served
+  Chinese-only articles this way, measured at 1.0-2.3 s for the first visit. The
+  cost: search traffic lands on old articles, and every daily deploy clears that
+  cache, so the first reader of an old article each day waits that long. Search
+  and the sitemap still cover the whole archive. The window is `PRERENDER_DAYS`.
 - **2026-12-27 — keep `public/` out of the functions.** Deploys jumped from
   ~205 s to 570-650 s on 2026-12-23 with no code change here, and the daily job
   reported failure on 12-23, 12-24 and 12-27 although every issue went live. The
@@ -111,7 +119,7 @@ Everything below is live and verified; pointers are the code entry points.
   cost by roughly half; the rest needs the upstream fix. Pinning the CLI was
   rejected because nobody would remember to unpin it. The deploy wait is now
   900 s.
-- **2026-07-10 — render mode stays 100% SSG.** ISR cannot deliver its promise
+- **2026-07-10 — render mode stays 100% SSG.** (Superseded 2026-12-27.) ISR cannot deliver its promise
   while content lives in the repo (immutable function bundles); build is ~30 s
   so there is nothing to save. Revisit past ~10k routes or a 5-min build.
   - *Amended 2026-08-14 — watch the deploy, not the build.* Re-measured: 36 s

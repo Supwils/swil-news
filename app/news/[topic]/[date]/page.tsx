@@ -10,7 +10,7 @@ import { SourceHealthStrip } from "@/components/source-health-strip";
 import { outlineOf } from "@/lib/digest-outline";
 import { StructuredData } from "@/components/structured-data";
 import { localizePath } from "@/lib/locale-routing";
-import { getAllNewsParams, getEntryPreviewsByTopic, getTopicsWithNewsForDate } from "@/lib/news";
+import { getEntryPreviewsByTopic, getPrerenderNewsParams, getTopicsWithNewsForDate } from "@/lib/news";
 import { getNewsEntry } from "@/lib/news-content";
 import { getTopicMeta, isTopicKey } from "@/lib/news-meta";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
@@ -74,7 +74,7 @@ export async function generateMetadata({ params }: NewsDetailPageProps): Promise
 }
 
 export async function generateStaticParams() {
-  return getAllNewsParams();
+  return getPrerenderNewsParams();
 }
 
 export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
